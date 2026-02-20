@@ -50,10 +50,15 @@ export function createVisualEngine() {
     if (!enabled) return;
     const { cosmic, planetary, human, regime } = world;
 
-    const bgIntensity = 0.2 + cosmic.activity * 0.4;
-    const stormGlow = cosmic.stormIndex * 0.3;
+    const bgIntensity = 0.2 + cosmic.activity * 0.35;
+    const stormGlow = cosmic.stormIndex * 0.22;
 
-    ctx.clearRect(0, 0, width, height);
+    // Fade previous frame for subtle trails (alpha tuned to be calm, not smeared)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.09)';
+    ctx.fillRect(0, 0, width, height);
+
+    // Regime-based color tint
+    const tint = getRegimeTint(regime);
 
     // Background gradient
     const g = ctx.createRadialGradient(
@@ -64,8 +69,8 @@ export function createVisualEngine() {
       height * 0.6,
       Math.max(width, height) * 0.7,
     );
-    g.addColorStop(0, `rgba(40, 70, 140, ${0.35 + stormGlow})`);
-    g.addColorStop(0.5, `rgba(10, 12, 30, ${bgIntensity})`);
+    g.addColorStop(0, `rgba(${tint.core.r}, ${tint.core.g}, ${tint.core.b}, ${0.28 + stormGlow})`);
+    g.addColorStop(0.5, `rgba(${tint.mid.r}, ${tint.mid.g}, ${tint.mid.b}, ${bgIntensity})`);
     g.addColorStop(1, 'rgba(0, 0, 0, 1)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, width, height);
@@ -76,11 +81,11 @@ export function createVisualEngine() {
     const volatility = human.volatility;
 
     orbits.forEach((o, idx) => {
-      const speed = 0.001 + volatility * 0.004 + idx * 0.0003;
-      o.angle += speed * (regime === 'panic' ? 2 : 1);
+      const speed = 0.0008 + volatility * 0.003 + idx * 0.00025;
+      o.angle += speed * (regime === 'panic' ? 1.8 : 1);
 
       const alpha = 0.12 + cosmic.activity * 0.15;
-      ctx.strokeStyle = `rgba(150, 190, 255, ${alpha})`;
+      ctx.strokeStyle = `rgba(${tint.orbit.r}, ${tint.orbit.g}, ${tint.orbit.b}, ${alpha})`;
       ctx.lineWidth = 0.6;
       ctx.beginPath();
       ctx.arc(0, 0, o.radius, 0, Math.PI * 2);
@@ -89,7 +94,7 @@ export function createVisualEngine() {
       const px = Math.cos(o.angle) * o.radius;
       const py = Math.sin(o.angle) * o.radius;
       const nodeAlpha = 0.4 + volatility * 0.4;
-      ctx.fillStyle = `rgba(180, 220, 255, ${nodeAlpha})`;
+      ctx.fillStyle = `rgba(${tint.node.r}, ${tint.node.g}, ${tint.node.b}, ${nodeAlpha})`;
       ctx.beginPath();
       ctx.arc(px, py, 3 + human.change24h * 2, 0, Math.PI * 2);
       ctx.fill();
@@ -117,14 +122,56 @@ export function createVisualEngine() {
 
       const x = p.x * width;
       const y = p.y * height;
-      const size = 1.2 + entropy * 2.0;
-      const alpha = 0.2 + entropy * 0.4;
+      const size = 1.2 + entropy * 1.8;
+      const alpha = 0.18 + entropy * 0.4;
 
       ctx.fillStyle = `rgba(200, 220, 255, ${alpha})`;
       ctx.beginPath();
       ctx.arc(x, y, size, 0, Math.PI * 2);
       ctx.fill();
     });
+  }
+
+  function getRegimeTint(regime) {
+    switch (regime) {
+      case 'aurora':
+        return {
+          core: { r: 90, g: 200, b: 190 },
+          mid: { r: 20, g: 60, b: 90 },
+          orbit: { r: 140, g: 230, b: 210 },
+          node: { r: 190, g: 255, b: 230 },
+        };
+      case 'storm':
+        return {
+          core: { r: 80, g: 160, b: 210 },
+          mid: { r: 18, g: 52, b: 96 },
+          orbit: { r: 150, g: 210, b: 255 },
+          node: { r: 200, g: 240, b: 255 },
+        };
+      case 'panic':
+        return {
+          core: { r: 150, g: 70, b: 150 },
+          mid: { r: 26, g: 20, b: 60 },
+          orbit: { r: 210, g: 140, b: 210 },
+          node: { r: 250, g: 190, b: 220 },
+        };
+      case 'turbulence':
+        return {
+          core: { r: 100, g: 110, b: 200 },
+          mid: { r: 20, g: 30, b: 80 },
+          orbit: { r: 170, g: 180, b: 240 },
+          node: { r: 215, g: 220, b: 255 },
+        };
+      case 'drift':
+      case 'calm':
+      default:
+        return {
+          core: { r: 70, g: 120, b: 220 },
+          mid: { r: 16, g: 24, b: 70 },
+          orbit: { r: 150, g: 190, b: 255 },
+          node: { r: 200, g: 230, b: 255 },
+        };
+    }
   }
 
   return { setEnabled, render };
